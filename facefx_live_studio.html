@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FaceFX — Live AI Face Studio</title>
+<style>
+:root{--bg:#090b14;--panel:#131827;--panel2:#1a2133;--text:#f4f6ff;--muted:#9ba6c2;--accent:#8b7cff;--cyan:#4de2d0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#24204c 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+header{padding:22px max(20px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}
+.brand{font-size:23px;font-weight:850;letter-spacing:-.8px}.brand span{color:var(--accent)}.tag{color:var(--muted);font-size:12px}
+main{max-width:1180px;margin:26px auto;padding:0 20px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.85fr);gap:20px}
+.panel{background:linear-gradient(145deg,#171e30,#101522);border:1px solid #ffffff14;border-radius:20px;padding:17px;box-shadow:0 18px 55px #0005}
+.stage{position:relative;background:#05070d;border-radius:15px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+video,canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;transform:scaleX(-1)}
+canvas{pointer-events:none}.placeholder{text-align:center;color:var(--muted);padding:24px;max-width:330px}.placeholder .emoji{font-size:54px}
+.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin:13px 2px}.dot{width:8px;height:8px;border-radius:50%;background:#68718b}.dot.live{background:#45dfad;box-shadow:0 0 12px #45dfad}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button,select{background:var(--panel2);border:1px solid #ffffff1c;color:var(--text);border-radius:11px;padding:11px 14px;font:inherit;cursor:pointer}
+button.primary{background:linear-gradient(110deg,#7465f5,#a16cf4);border:0;font-weight:750}button:disabled{opacity:.45;cursor:not-allowed}button:hover,select:hover{border-color:#9c91ff}
+.side{display:flex;flex-direction:column;gap:16px}.section-title{font-size:14px;font-weight:750;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}.expression{font-size:27px;font-weight:850;letter-spacing:-.7px}.sub{color:var(--muted);font-size:12px}
+.meter{height:7px;background:#ffffff12;border-radius:20px;overflow:hidden;margin-top:9px}.meter>div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--cyan));border-radius:20px;transition:width .2s}
+.mood-list{display:grid;gap:9px;margin-top:17px}.mood{display:grid;grid-template-columns:90px 1fr 38px;align-items:center;gap:8px;font-size:12px;color:#c5cce0}.bar{height:6px;border-radius:20px;background:#ffffff12;overflow:hidden}.bar i{display:block;height:100%;background:#8175f5;width:0;border-radius:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid2 button{padding:10px 7px;font-size:12px}.grid2 button.active{border-color:var(--accent);background:#6556d333}
+select{width:100%;margin-bottom:9px}.small-note{color:var(--muted);font-size:11px;margin-top:10px}
+.voice-row{display:flex;justify-content:space-between;align-items:center;font-size:13px}.switch{accent-color:var(--accent);width:18px;height:18px}
+footer{max-width:1180px;margin:0 auto 30px;padding:0 20px;color:#7f89a5;font-size:11px}
+@media(max-width:850px){main{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.side .wide{grid-column:1/-1}}
+@media(max-width:520px){.side{display:flex}.tag{display:none}header{padding:18px 20px}main{margin-top:16px;padding:0 12px}.panel{padding:13px}}
+</style>
+</head>
+<body>
+<header><div class="brand">✨ Face<span>FX</span></div><div class="tag">LIVE AI FACE STUDIO · YOUR CAMERA, YOUR EFFECTS</div></header>
+<main>
+<section class="panel">
+  <div class="stage" id="stage">
+    <div class="placeholder" id="placeholder"><div class="emoji">📸</div><h2>Your camera studio</h2><p>Start your camera to detect facial expressions and try live effects.</p></div>
+    <video id="video" autoplay muted playsinline hidden></video>
+    <canvas id="overlay"></canvas>
+  </div>
+  <div class="status"><span class="dot" id="dot"></span><span id="status">Camera is off</span></div>
+  <div class="controls"><button class="primary" id="start">▶ Start camera</button><button id="stop" disabled>■ Stop</button><button id="speak">🔊 Say it</button></div>
+  <div class="small-note">Camera processing happens in your browser. The video is not uploaded by this app.</div>
+</section>
+<aside class="side">
+  <section class="panel wide">
+    <h3 class="section-title">🧠 AI expression <span class="sub" id="confidence">Waiting…</span></h3>
+    <div class="expression" id="expression">No face yet</div>
+    <div class="sub" id="description">Start the camera and look toward it.</div>
+    <div class="meter"><div id="topMeter"></div></div>
+    <div class="mood-list" id="moods"></div>
+  </section>
+  <section class="panel">
+    <h3 class="section-title">🎨 Face filters</h3>
+    <div class="grid2" id="filters">
+      <button class="active" data-filter="none">Original</button><button data-filter="grayscale(1)">B&W</button>
+      <button data-filter="sepia(.85) saturate(1.2)">Vintage</button><button data-filter="contrast(1.3) saturate(1.5)">Vivid</button>
+      <button data-filter="hue-rotate(35deg) saturate(1.4)">Dream</button><button data-filter="brightness(1.15) saturate(.7)">Soft</button>
+      <button data-filter="invert(.85) hue-rotate(180deg)">Invert</button><button data-filter="contrast(1.6) grayscale(.4)">Noir</button>
+    </div>
+  </section>
+  <section class="panel">
+    <h3 class="section-title">🪄 Face effects</h3>
+    <select id="effect">
+      <option value="none">No overlay</option><option value="glasses">😎 Cool sunglasses</option>
+      <option value="crown">👑 Royal crown</option><option value="mustache">🥸 Mustache</option>
+      <option value="hearts">💗 Floating hearts</option><option value="surprise">🤯 Surprise mode</option>
+    </select>
+    <div class="voice-row"><span>🔈 Speak expressions aloud</span><input class="switch" id="voice" type="checkbox" checked></div>
+    <div class="small-note">Expressions are estimates, not a reliable way to know what someone feels.</div>
+  </section>
+</aside>
+</main>
+<footer>FaceFX uses face-api.js models from a public CDN. The first launch needs an internet connection to load the AI models. Use good lighting and keep your face visible.</footer>
+<script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
+const labels={neutral:'Neutral',happy:'Happy',sad:'Sad',angry:'Angry',fearful:'Fearful',disgusted:'Disgusted',surprised:'Surprised'};
+const descriptions={neutral:'A relaxed, neutral-looking expression.',happy:'You seem to be smiling!',sad:'A sad-looking expression was detected.',angry:'An angry-looking expression was detected.',fearful:'A fearful-looking expression was detected.',disgusted:'A disgusted-looking expression was detected.',surprised:'You look surprised!'};
+let stream=null,modelsReady=false,running=false,raf=null,lastSpoken='',lastSpeakAt=0,lastFrame=0;
+const MODEL='https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights';
+async function loadModels(){
+ $('status').textContent='Loading AI models…';
+ await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODEL),faceapi.nets.faceLandmark68Net.loadFromUri(MODEL),faceapi.nets.faceExpressionNet.loadFromUri(MODEL)]);
+ modelsReady=true;
+}
+function say(text){if(!$('voice').checked||!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1.03;u.pitch=1.05;speechSynthesis.speak(u)}
+function setExpression(expressions){
+ const sorted=Object.entries(expressions).sort((a,b)=>b[1]-a[1]),[name,score]=sorted[0];
+ $('expression').textContent=labels[name]||name;$('description').textContent=descriptions[name]||'Expression detected.';
+ $('confidence').textContent=Math.round(score*100)+'% confidence';$('topMeter').style.width=(score*100)+'%';
+ $('moods').innerHTML=sorted.map(([k,v])=>`<div class="mood"><span>${labels[k]}</span><div class="bar"><i style="width:${v*100}%"></i></div><b>${Math.round(v*100)}%</b></div>`).join('');
+ const now=Date.now();if(score>.62&&(name!==lastSpoken||now-lastSpeakAt>6500)){say(name==='happy'?'You look happy!':name==='surprised'?'You look surprised!':`Your expression looks ${labels[name].toLowerCase()}.`);lastSpoken=name;lastSpeakAt=now}
+}
+function drawOverlay(d){
+ ctx.clearRect(0,0,canvas.width,canvas.height);if(!d)return;
+ const box=d.detection.box,pts=d.landmarks.positions,sx=canvas.width/video.videoWidth,sy=canvas.height/video.videoHeight;
+ const X=x=>x*sx,Y=y=>y*sy,cx=X(box.x+box.width/2),top=Y(box.y),w=box.width*sx,h=box.height*sy,effect=$('effect').value;
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+ if(effect==='glasses'){
+  const a=pts[36],b=pts[45],midY=(Y(a.y)+Y(b.y))/2,ex1=X(a.x),ex2=X(b.x),lensW=Math.max(24,Math.abs(ex2-ex1)*.9),lensH=lensW*.48;
+  ctx.fillStyle='rgba(12,15,28,.9)';ctx.strokeStyle='#d9e3ff';ctx.lineWidth=3;
+  [ex1,ex2].forEach(ex=>{ctx.beginPath();ctx.roundRect(ex-lensW/2,midY-lensH/2,lensW,lensH,8);ctx.fill();ctx.stroke()});
+  ctx.beginPath();ctx.moveTo(ex1+lensW/2,midY);ctx.lineTo(ex2-lensW/2,midY);ctx.stroke();
+ }else if(effect==='crown'){ctx.font=`${Math.max(34,w*.42)}px serif`;ctx.fillText('👑',cx,top-h*.10)}
+ else if(effect==='mustache'){ctx.font=`${Math.max(35,w*.48)}px serif`;ctx.fillText('🥸',X(pts[33].x),Y(pts[33].y)+h*.13)}
+ else if(effect==='hearts'){ctx.font=`${Math.max(20,w*.18)}px serif`;ctx.fillText('💗',cx-w*.38,top+h*.2);ctx.fillText('💗',cx+w*.4,top+h*.12);ctx.fillText('💕',cx,top-h*.08)}
+ else if(effect==='surprise'){ctx.font=`${Math.max(32,w*.35)}px serif`;ctx.fillText('🤯',cx,top-h*.12)}
+ ctx.restore();
+}
+async function loop(){
+ if(!running)return;const now=performance.now();
+ if(now-lastFrame>110){lastFrame=now;try{
+  const result=await faceapi.detectAllFaces(video,new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.45})).withFaceLandmarks().withFaceExpressions();
+  if(result.length){const d=result.sort((a,b)=>b.detection.score-a.detection.score)[0];setExpression(d.expressions);drawOverlay(d)}
+  else{ctx.clearRect(0,0,canvas.width,canvas.height);$('expression').textContent='No face detected';$('description').textContent='Move into the frame and face the camera.';$('confidence').textContent='—';$('topMeter').style.width='0%';$('moods').innerHTML=''}
+ }catch(e){console.error(e);$('status').textContent='Detection error: '+e.message}}
+ raf=requestAnimationFrame(loop);
+}
+async function start(){
+ $('start').disabled=true;
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera access requires HTTPS or localhost in a supported browser.');
+  if(!window.faceapi)throw new Error('AI library did not load. Check your internet connection and refresh.');
+  if(!modelsReady)await loadModels();
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:720}},audio:false});
+  video.srcObject=stream;video.hidden=false;$('placeholder').hidden=true;
+  await new Promise(resolve=>video.onloadedmetadata=resolve);await video.play();
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;running=true;$('stop').disabled=false;$('dot').classList.add('live');$('status').textContent='Camera live · detecting expressions';loop();
+ }catch(e){$('status').textContent='Could not start: '+e.message;$('start').disabled=false;console.error(e)}
+}
+function stop(){
+ running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.hidden=true;$('placeholder').hidden=false;
+ ctx.clearRect(0,0,canvas.width,canvas.height);$('stop').disabled=true;$('start').disabled=false;$('dot').classList.remove('live');$('status').textContent='Camera is off';
+ $('expression').textContent='No face yet';$('description').textContent='Start the camera and look toward it.';$('confidence').textContent='Waiting…';$('topMeter').style.width='0%';$('moods').innerHTML='';
+ if('speechSynthesis'in window)speechSynthesis.cancel();
+}
+$('start').addEventListener('click',start);$('stop').addEventListener('click',stop);
+$('speak').addEventListener('click',()=>say($('expression').textContent==='No face yet'?'Start the camera first.':`Your expression looks ${$('expression').textContent.toLowerCase()}.`));
+$('filters').addEventListener('click',e=>{const b=e.target.closest('button[data-filter]');if(!b)return;document.querySelectorAll('#filters button').forEach(x=>x.classList.toggle('active',x===b));video.style.filter=b.dataset.filter});
+window.addEventListener('beforeunload',stop);
+</script>
+</body>
+</html>
